@@ -1,0 +1,14 @@
+clc;clear;
+A = 0.5;
+B = 0.9;
+fs = 2000;
+f1 = 200;
+f2 = 350;
+t = 0:fs:2;
+omega1 = f1*pi*2;
+omega2 = f2*pi*2;
+
+y1 = A*sin(omega1*t);
+y2 = B*cos(omega2*t);
+
+y
