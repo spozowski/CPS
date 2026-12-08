@@ -1,0 +1,50 @@
+clc; clear; close all;
+rzedy = [ 4 16 32 64];
+fs = 1000;
+
+F = [0 0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 1];
+A = [1 1 1 0.5 0.5 0.7 0.7 0.7 0.1 0.1 0.1];
+
+
+for N = rzedy
+    [b,a] = yulewalk(N,F,A);
+    [H, f] = freqz(b, 1, 1024, fs);
+    
+    % 1) Odpowiedź impulsowa
+    subplot(2,2,1);
+    stem(t, h, 'filled');
+    grid on;
+    xlabel('Czas [s]');
+    ylabel('Amplituda');
+    title('Odpowiedź impulsowa');
+
+    % 2) Charakterystyka amplitudowo-częstotliwościowa [dB]
+    subplot(2,2,2);
+    plot(f, 20*log10(abs(H)));
+    grid on;
+    xlabel('Częstotliwość [Hz]');
+    ylabel('Magnituda [dB]');
+    title('Charakterystyka amplitudowa');
+
+    % % 2) Charakterystyka amplitudowo-częstotliwościowa [dB]
+    % subplot(2,2,2);
+    % plot(f, abs(H));
+    % grid on;
+    % xlabel('Częstotliwość [Hz]');
+    % ylabel('Magnituda [dB]');
+    % title('Charakterystyka amplitudowa');
+
+
+    % 3) Charakterystyka fazowo-częstotliwościowa [stopnie]
+    subplot(2,2,3);
+    plot(f, unwrap(angle(H))*180/pi);
+    grid on;
+    xlabel('Częstotliwość [Hz]');
+    ylabel('Faza [stopnie]');
+    title('Charakterystyka fazowa');
+
+    % 4) Rozkład zer i biegunów
+    subplot(2,2,4);
+    zplane(b, a);
+    title('Rozkład zer i biegunów');
+end

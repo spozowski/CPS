@@ -1,55 +1,36 @@
-clc; clear; close all;
+clc; clear;close all; 
+fs = 1000; f1 = 150; Wn = f1/(fs/2);
+rzedy = [4 16 32]; %rzędy filtrów
+okna = {'Hamming', 'Hanning', 'Czybyszew' };
+R = 50; %tłumienie dla okna czybyszewa
 
-N = 1;
-fo1 = 200;
-fs = 1000;
+for k = 1:3
+    for N = rzedy
+        switch k
+            case 1, w = hamming(N+1);
+            case 2, w = hann(N+1);
+            case 3, w = chebwin(N+1, R);
+        end
+        
+        b = fir1(N, Wn, 'low', w);
+        [H, f] = freqz(b, 1, 1024, fs);
+        
+        figure; stem(0:N, b); grid on
+        title(sprintf('Odp. impulsowa, okno %s, N=%d', okna{k}, N))
+        xlabel('n [próbka]'); ylabel('h(n)')
 
-[b,a] = cheby1(N,3,fo1/(fs/2),"high");
-% Odpowiedź impulsowa
-[h, t] = impz(b, a);
+        figure; plot(f, 20*log10(abs(H))); grid on
+        title(sprintf('Ch. amplitudowa, okno %s, N=%d', okna{k}, N))
+        xlabel('f [Hz]'); ylabel('|H(f)| [dB]')
 
-% Zera i bieguny
-z = roots(b);     % zera   (licznik)
-p = roots(a);     % bieguny (mianownik)
+        figure; plot(f, angle(H)*180/pi); grid on
+        title(sprintf('Ch. fazowa, okno %s, N=%d', okna{k}, N))
+        xlabel('f [Hz]'); ylabel('\phi(f) [°]')
 
-% Charakterystyka częstotliwościowa (amplituda i faza)
-[H, f] = freqz(b, a, 1024, fs);   % f w Hz
+        figure; zplane(b, 1)
+        title(sprintf('Zera i bieguny, okno %s, N=%d', okna{k}, N))
+    end
+end
 
-% Jedna figura z czterema wykresami
-figure;
 
-% 1) Odpowiedź impulsowa
-subplot(2,2,1);
-stem(t, h, 'filled');
-grid on;
-xlabel('Czas [s]');
-ylabel('Amplituda');
-title('Odpowiedź impulsowa');
 
-% 2) Charakterystyka amplitudowo-częstotliwościowa [dB]
-subplot(2,2,2);
-plot(f, 20*log10(abs(H)));
-grid on;
-xlabel('Częstotliwość [Hz]');
-ylabel('Magnituda [dB]');
-title('Charakterystyka amplitudowa');
-
-% 3) Charakterystyka fazowo-częstotliwościowa [stopnie]
-subplot(2,2,3);
-plot(f, unwrap(angle(H))*180/pi);
-grid on;
-xlabel('Częstotliwość [Hz]');
-ylabel('Faza [stopnie]');
-title('Charakterystyka fazowa');
-
-% 4) Rozkład zer i biegunów
-subplot(2,2,4);
-zplane(b, a);
-title('Rozkład zer i biegunów');
-
-% Wypisanie współczynników i informacji o stabilności
-fprintf('Współczynniki b: %s\n', mat2str(b,6));
-fprintf('Współczynniki a: %s\n', mat2str(a,6));
-fprintf('\nZera H(z):     %s\n', mat2str(z.',4));
-fprintf('Bieguny H(z):  %s\n', mat2str(p, 4));
-fprintf('Moduły biegunów |p_i|: %s\n', mat2str(abs(p).',4));
