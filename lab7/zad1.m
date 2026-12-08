@@ -1,57 +1,120 @@
-clc; clear; close all;
+%% CPS - Zadanie 1: analiza ukladu cyfrowego H5(z), fs = 1000 Hz
+clear; close all; clc;
 
-N   = 1;          % rząd filtra
-fo1 = 200;        % częstotliwość graniczna [Hz]
-fs  = 1000;       % częstotliwość próbkowania [Hz]
+fs = 1000;                 % czestotliwosc probkowania [Hz]
+Ts = 1/fs;
 
-% Projektowanie filtra Butterwortha (bez zafalowań)
-[b, a] = butter(N, fo1/(fs/2));
+% Wspolczynniki licznika (FIR) i mianownika
+b = [-0.005717 -0.02166 -0.06795 -0.1233 0.8516 ...
+     -0.1233 -0.06795 -0.02166 -0.005717];
+a = 1;
 
-% Odpowiedź impulsowa
-[h, t] = impz(b, a);
+%% 1. Odpowiedz impulsowa
+N = 15;                         % liczba wyswietlanych probek
+[h, n] = impz(b, a, N);
 
-% Zera i bieguny
-z = roots(b);     % zera   (licznik)
-p = roots(a);     % bieguny (mianownik)
-
-% Charakterystyka częstotliwościowa (amplituda i faza)
-[H, f] = freqz(b, a, 1024, fs);   % f w Hz
-
-% Jedna figura z czterema wykresami
-figure;
-
-% 1) Odpowiedź impulsowa
-subplot(2,2,1);
-stem(t, h, 'filled');
+figure('Name','Odpowiedz impulsowa');
+stem(n, h, 'filled', 'LineWidth', 1.2);
 grid on;
-xlabel('Czas [s]');
-ylabel('Amplituda');
-title('Odpowiedź impulsowa');
+xlabel('n [probki]  (t = n \cdot T_s,  T_s = 1 ms)');
+ylabel('h[n]');
+title('Odpowiedz impulsowa h[n] ukladu H_5(z)');
 
-% 2) Charakterystyka amplitudowo-częstotliwościowa [dB]
-subplot(2,2,2);
-plot(f, 20*log10(abs(H)));
+%% 2. Charakterystyka amplitudowo-czestotliwosciowa
+Nf = 4096;
+[H, f] = freqz(b, a, Nf, fs);   % f w [Hz], zakres 0 ... fs/2
+magdB = 20*log10(abs(H));
+
+figure('Name','Charakterystyka amplitudowa');
+plot(f, magdB, 'LineWidth', 1.5);
 grid on;
-xlabel('Częstotliwość [Hz]');
-ylabel('Magnituda [dB]');
-title('Charakterystyka amplitudowa');
+xlabel('f [Hz]');
+ylabel('|H(f)| [dB]');
+title('Charakterystyka amplitudowo-czestotliwosciowa');
+xlim([0 fs/2]);
+hold on;
+yline(-3, 'r--', '-3 dB');
+hold off;
 
-% 3) Charakterystyka fazowo-częstotliwościowa [stopnie]
-subplot(2,2,3);
-plot(f, unwrap(angle(H))*180/pi);
+%% 3. Charakterystyka fazowo-czestotliwosciowa
+phaseDeg = rad2deg(angle(H));          % faza zawinieta (-180...180)
+phaseUnw = rad2deg(unwrap(angle(H)));  % faza rozwinieta
+
+figure('Name','Charakterystyka fazowa');
+plot(f, phaseDeg, 'LineWidth', 1.5);
 grid on;
-xlabel('Częstotliwość [Hz]');
-ylabel('Faza [stopnie]');
-title('Charakterystyka fazowa');
+xlabel('f [Hz]');
+ylabel('\phi(f) [stopnie]');
+title('Charakterystyka fazowo-czestotliwosciowa');
+xlim([0 fs/2]); yticks(-180:90:180);
 
-% 4) Rozkład zer i biegunów
-subplot(2,2,4);
+figure('Name','Charakterystyka fazowa (rozwinieta)');
+plot(f, phaseUnw, 'LineWidth', 1.5);
+grid on;
+xlabel('f [Hz]');
+ylabel('\phi(f) [stopnie]');
+title('Charakterystyka fazowo-czestotliwosciowa (faza rozwinieta)');
+xlim([0 fs/2]);
+
+%% 4. Zera, bieguny, stabilnosc
+z = roots(b);                         % zera
+p = roots([1 zeros(1, length(b)-1)]); % bieguny: z^8 = 0 -> 8 x z=0
+
+disp('Zera:');      disp(z);
+disp('Moduly zer:'); disp(abs(z));
+disp('Bieguny:');   disp(p);
+
+figure('Name','Zera i bieguny');
 zplane(b, a);
-title('Rozkład zer i biegunów');
+grid on;
+title('Rozklad zer i biegunow H_5(z)');
+xlabel('Re\{z\}'); ylabel('Im\{z\}');
 
-% Wypisanie współczynników i informacji o stabilności
-fprintf('Współczynniki b: %s\n', mat2str(b,6));
-fprintf('Współczynniki a: %s\n', mat2str(a,6));
-fprintf('\nZera H(z):     %s\n', mat2str(z.',4));
-fprintf('Bieguny H(z):  %s\n', mat2str(p, 4));
-fprintf('Moduły biegunów |p_i|: %s\n', mat2str(abs(p).',4));
+if all(abs(p) < 1)
+    disp('Wszystkie bieguny wewnatrz okregu jednostkowego -> uklad STABILNY');
+else
+    disp('Uklad NIESTABILNY');
+end
+fprintf('Stabilny wg isstable: %d\n', isstable(b, a));
+
+%% 5. Struktura ukladu (postac bezposrednia FIR)
+figure('Name','Struktura ukladu', 'Color', 'w', 'Position', [100 100 1100 380]);
+hold on; axis off; axis equal;
+M  = length(b);      % 9 wspolczynnikow
+dx = 2;              % odstep miedzy galeziami
+yTop = 0; yMul = -1.5; ySum = -3;
+
+text(-1.6, yTop, 'x[n]', 'FontSize', 11);
+plot([-0.8 0], [yTop yTop], 'k');
+for k = 0:M-1
+    xk = k*dx;
+    plot(xk, yTop, 'k.', 'MarkerSize', 14);           % wezel
+    % opoznienie z^-1 miedzy wezlami
+    if k < M-1
+        rectangle('Position', [xk+0.6 yTop-0.3 0.8 0.6]);
+        text(xk+0.68, yTop, 'z^{-1}', 'FontSize', 10);
+        plot([xk xk+0.6], [yTop yTop], 'k');
+        plot([xk+1.4 xk+dx], [yTop yTop], 'k');
+    end
+    % galaz do mnoznika
+    plot([xk xk], [yTop yMul+0.35], 'k');
+    patch([xk-0.35 xk+0.35 xk], [yMul+0.35 yMul+0.35 yMul-0.35], 'w');  % mnoznik
+    text(xk+0.4, yMul, sprintf('b_%d', k), 'FontSize', 10);
+    plot([xk xk], [yMul-0.35 ySum+0.25], 'k');
+    % sumator
+    rectangle('Position', [xk-0.25 ySum-0.25 0.5 0.5], 'Curvature', [1 1]);
+    text(xk-0.13, ySum, '+', 'FontSize', 11);
+    if k < M-1
+        plot([xk+0.25 xk+dx-0.25], [ySum ySum], 'k');
+    end
+end
+plot([(M-1)*dx+0.25 (M-1)*dx+1], [ySum ySum], 'k');
+text((M-1)*dx+1.1, ySum, 'y[n]', 'FontSize', 11);
+title('Struktura bezposrednia (transwersalna) filtru FIR H_5(z)');
+hold off;
+
+% Wartosci kontrolne
+fk = [0 100 200 300 400 500];
+Hk = freqz(b, a, fk, fs);
+disp(table(fk', abs(Hk(:)), 20*log10(abs(Hk(:))), ...
+    'VariableNames', {'f_Hz','modul','modul_dB'}));
